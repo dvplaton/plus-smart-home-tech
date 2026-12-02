@@ -1,5 +1,6 @@
 package ru.yandex.practicum.model.sensor;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -10,7 +11,9 @@ import lombok.ToString;
 @NoArgsConstructor
 @ToString(callSuper = true)
 public class TemperatureSensorEvent extends SensorEvent {
+    @NotNull
     private int temperatureC;
+    @NotNull
     private int temperatureF;
 
     @Override

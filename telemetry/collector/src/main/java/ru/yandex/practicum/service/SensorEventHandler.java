@@ -39,17 +39,19 @@ public class SensorEventHandler {
                     .build();
             case MotionSensorEvent e -> MotionSensorAvro.newBuilder()
                     .setLinkQuality(e.getLinkQuality())
-                    .setMotion(e.isMotion())
+                    .setMotion(e.getMotion())
                     .setVoltage(e.getVoltage())
                     .build();
             case SwitchSensorEvent e -> SwitchSensorAvro.newBuilder()
-                    .setState(e.isState())
+                    .setState(e.getState())
                     .build();
             case TemperatureSensorEvent e -> TemperatureSensorAvro.newBuilder()
+                    .setId(e.getId())
+                    .setHubId(e.getHubId())
+                    .setTimestamp(e.getTimestamp())
                     .setTemperatureC(e.getTemperatureC())
                     .setTemperatureF(e.getTemperatureF())
-                    .build();
-            default -> throw new IllegalArgumentException("Unsupported sensor event: " + event.getClass().getName());
+                    .build();            default -> throw new IllegalArgumentException("Unsupported sensor event: " + event.getClass().getName());
         };
     }
 }
