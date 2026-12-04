@@ -40,13 +40,10 @@ public class KafkaEventSenderImpl implements KafkaEventSender {
     }
 
     private <T> void send(String topic, String key, T payload, Producer<String, T> producer) {
-        try {
-            producer.send(new ProducerRecord<>(topic, key, payload)).get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while sending event to " + topic, e);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to send event to " + topic, e);
-        }
+        producer.send(new ProducerRecord<>(topic, key, payload), (metadata, exception) -> {
+            if (exception != null) {
+                log.error("Failed to send event to topic {}, key {}", topic, key, exception);
+            }
+        });
     }
 }

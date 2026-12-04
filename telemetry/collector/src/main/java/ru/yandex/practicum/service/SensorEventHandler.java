@@ -51,7 +51,8 @@ public class SensorEventHandler {
                     .setTimestamp(e.getTimestamp())
                     .setTemperatureC(e.getTemperatureC())
                     .setTemperatureF(e.getTemperatureF())
-                    .build();            default -> throw new IllegalArgumentException("Unsupported sensor event: " + event.getClass().getName());
+                    .build();
+            default -> throw new IllegalArgumentException("Unsupported sensor event: " + event.getClass().getName());
         };
     }
 }
