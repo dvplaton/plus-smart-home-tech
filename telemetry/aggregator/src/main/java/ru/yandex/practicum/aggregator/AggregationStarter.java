@@ -6,8 +6,11 @@ import org.apache.avro.specific.SpecificRecordBase;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.clients.producer.RecordMetadata;
+import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.WakeupException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -15,7 +18,12 @@ import ru.yandex.practicum.kafka.telemetry.event.SensorEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.SensorsSnapshotAvro;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Future;
 
 @Slf4j
 @Component
@@ -35,8 +43,9 @@ public class AggregationStarter {
     @Value("${kafka.consumer.poll-timeout-ms:100}")
     private long pollTimeoutMs;
 
+    private final Map<TopicPartition, OffsetAndMetadata> currentOffsets = new HashMap<>();
+
     public void start() {
-        // при остановке приложения (Ctrl+C, SIGTERM) прерываем poll()
         Runtime.getRuntime().addShutdownHook(new Thread(consumer::wakeup));
 
         try {
@@ -46,26 +55,39 @@ public class AggregationStarter {
             while (true) {
                 ConsumerRecords<String, SensorEventAvro> records =
                         consumer.poll(Duration.ofMillis(pollTimeoutMs));
+                if (records.isEmpty()) {
+                    continue;
+                }
+
+                List<Future<RecordMetadata>> sends = new ArrayList<>();
+                Map<TopicPartition, OffsetAndMetadata> batchOffsets = new HashMap<>();
 
                 for (ConsumerRecord<String, SensorEventAvro> record : records) {
-                    handleRecord(record.value());
+                    handleRecord(record.value()).ifPresent(sends::add);
+                    batchOffsets.put(new TopicPartition(record.topic(), record.partition()),
+                            new OffsetAndMetadata(record.offset() + 1));
                 }
-                if (!records.isEmpty()) {
-                    consumer.commitAsync((offsets, exception) -> {
-                        if (exception != null) {
-                            log.warn("Ошибка фиксации оффсетов: {}", offsets, exception);
-                        }
-                    });
+
+                producer.flush();
+                for (Future<RecordMetadata> send : sends) {
+                    send.get();
                 }
+                currentOffsets.putAll(batchOffsets);
+                consumer.commitAsync(batchOffsets, (offsets, exception) -> {
+                    if (exception != null) {
+                        log.warn("Ошибка фиксации оффсетов: {}", offsets, exception);
+                    }
+                });
             }
         } catch (WakeupException ignored) {
-            // игнорируем - закрываем консьюмер и продюсер в блоке finally
         } catch (Exception e) {
             log.error("Ошибка во время обработки событий от датчиков", e);
         } finally {
             try {
-                producer.flush();       // сбрасываем буфер продюсера
-                consumer.commitSync();  // фиксируем оффсеты обработанных сообщений
+                producer.flush();
+                consumer.commitSync(currentOffsets);
+            } catch (Exception e) {
+                log.warn("Не удалось зафиксировать оффсеты при завершении: {}", currentOffsets, e);
             } finally {
                 log.info("Закрываем консьюмер");
                 consumer.close();
@@ -75,24 +97,20 @@ public class AggregationStarter {
         }
     }
 
-    private void handleRecord(SensorEventAvro event) {
+    private Optional<Future<RecordMetadata>> handleRecord(SensorEventAvro event) {
         if (event == null) {
-            return;
+            return Optional.empty();
         }
-        snapshotAggregator.updateState(event).ifPresent(this::sendSnapshot);
+        return snapshotAggregator.updateState(event).map(this::sendSnapshot);
     }
 
-    private void sendSnapshot(SensorsSnapshotAvro snapshot) {
+    private Future<RecordMetadata> sendSnapshot(SensorsSnapshotAvro snapshot) {
         ProducerRecord<String, SpecificRecordBase> record = new ProducerRecord<>(
                 snapshotsTopic,
                 null,
                 snapshot.getTimestamp().toEpochMilli(),
                 snapshot.getHubId(),
                 snapshot);
-        producer.send(record, (metadata, exception) -> {
-            if (exception != null) {
-                log.error("Не удалось отправить снапшот хаба {}", snapshot.getHubId(), exception);
-            }
-        });
+        return producer.send(record);
     }
 }
