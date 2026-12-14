@@ -1,9 +1,10 @@
 package ru.yandex.practicum.kafka;
 
-import ru.yandex.practicum.model.hub.HubEvent;
-import ru.yandex.practicum.model.sensor.SensorEvent;
+import ru.yandex.practicum.kafka.telemetry.event.HubEventAvro;
+import ru.yandex.practicum.kafka.telemetry.event.SensorEventAvro;
 
 public interface KafkaEventSender {
-    void send(SensorEvent event);
-    void send(HubEvent event);
+    void send(SensorEventAvro event);
+
+    void send(HubEventAvro event);
 }
