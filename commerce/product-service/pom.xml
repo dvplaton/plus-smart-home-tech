@@ -65,7 +65,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>ru.yandex.practicum.inventory.ProductServiceApp</mainClass>
+                    <mainClass>ru.yandex.practicum.product.ProductServiceApp</mainClass>
                 </configuration>
             </plugin>
         </plugins>
