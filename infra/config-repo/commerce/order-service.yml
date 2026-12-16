@@ -10,3 +10,22 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Общие значения для всех Feign-клиентов order-service
+          default:
+            connectTimeout: 2000
+            readTimeout: 5000
+            loggerLevel: none
+          # Складской вызов настроен точнее; логирование BASIC: метод, URL, статус, время
+          inventory-service:
+            connectTimeout: 1000
+            readTimeout: 3000
+            loggerLevel: basic
+
+logging:
+  level:
+    # Feign пишет логи на уровне DEBUG в логгер Java-интерфейса клиента
+    ru.yandex.practicum.order.client.InventoryClient: DEBUG
