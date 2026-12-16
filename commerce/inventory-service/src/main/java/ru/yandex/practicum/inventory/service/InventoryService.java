@@ -69,6 +69,22 @@ public class InventoryService {
         return new ReserveResponse(true, item.getAvailableQuantity(), "Товар успешно зарезервирован");
     }
 
+    /**
+     * Снимает ранее созданный резерв (компенсация сценария заказа).
+     */
+    @Transactional
+    public ReserveResponse release(ReserveRequest request) {
+        InventoryItem item = find(request.productId());
+        if (item.getReservedQuantity() < request.quantity()) {
+            throw new IllegalArgumentException(String.format(
+                    "Нельзя снять резерв productId=%d: запрошено %d, зарезервировано %d",
+                    request.productId(), request.quantity(), item.getReservedQuantity()));
+        }
+        item.setReservedQuantity(item.getReservedQuantity() - request.quantity());
+        inventoryRepository.save(item);
+        return new ReserveResponse(true, item.getAvailableQuantity(), "Резерв успешно снят");
+    }
+
     private InventoryItem find(Long productId) {
         return inventoryRepository.findByProductId(productId)
                 .orElseThrow(() -> new NotFoundException(
