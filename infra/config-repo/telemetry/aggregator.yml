@@ -1,0 +1,8 @@
+kafka:
+  bootstrap-servers: localhost:9092
+  topic:
+    sensors: telemetry.sensors.v1
+    snapshots: telemetry.snapshots.v1
+  consumer:
+    group-id: telemetry.aggregator
+    poll-timeout-ms: 100
