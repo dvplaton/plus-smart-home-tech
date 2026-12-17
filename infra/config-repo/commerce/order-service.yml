@@ -8,10 +8,8 @@ spring:
     password: "12345"
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
-    # schema.sql выполняется после того, как Hibernate обновит схему
-    defer-datasource-initialization: true
   sql:
     init:
       mode: always
