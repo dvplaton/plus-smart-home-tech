@@ -8,7 +8,10 @@ import ru.yandex.practicum.order.client.dto.ProductResponse;
 /**
  * Клиент каталога. Имя сервиса разрешается через Eureka + LoadBalancer.
  */
-@FeignClient(name = "product-service")
+@FeignClient(
+        name = "product-service",
+        fallbackFactory = ProductClientFallbackFactory.class
+)
 public interface ProductClient {
 
     @GetMapping("/api/products/{id}")
