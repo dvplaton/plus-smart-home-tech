@@ -8,5 +8,8 @@ spring:
     password: "12345"
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
+  sql:
+    init:
+      mode: always
