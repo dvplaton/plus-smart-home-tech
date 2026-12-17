@@ -9,7 +9,10 @@ import ru.yandex.practicum.order.client.dto.InventoryReserveResponse;
 /**
  * Клиент склада. Имя сервиса разрешается через Eureka + LoadBalancer.
  */
-@FeignClient(name = "inventory-service")
+@FeignClient(
+        name = "inventory-service",
+        fallbackFactory = InventoryClientFallbackFactory.class
+)
 public interface InventoryClient {
 
     @PostMapping("/api/inventory/reserve")

@@ -10,8 +10,15 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+    # schema.sql выполняется после того, как Hibernate обновит схему
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
   cloud:
     openfeign:
+      circuitbreaker:
+        enabled: true
       client:
         config:
           # Общие значения для всех Feign-клиентов order-service
@@ -24,6 +31,23 @@ spring:
             connectTimeout: 1000
             readTimeout: 3000
             loggerLevel: basic
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 5
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        # 4xx - осмысленный бизнес-ответ соседа, а не сбой: цепь из-за него не открывается
+        ignore-exceptions:
+          - feign.FeignException$FeignClientException
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 3s
 
 logging:
   level:

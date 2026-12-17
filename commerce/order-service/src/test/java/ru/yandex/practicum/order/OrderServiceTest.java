@@ -20,7 +20,9 @@ import ru.yandex.practicum.order.dto.OrderDto;
 import ru.yandex.practicum.order.dto.OrderItemRequest;
 import ru.yandex.practicum.order.entity.Order;
 import ru.yandex.practicum.order.entity.OrderStatus;
+import ru.yandex.practicum.order.exception.InventoryServiceUnavailableException;
 import ru.yandex.practicum.order.exception.OrderProcessingException;
+import ru.yandex.practicum.order.exception.ProductServiceUnavailableException;
 import ru.yandex.practicum.order.mapper.OrderMapper;
 import ru.yandex.practicum.order.repository.OrderRepository;
 import ru.yandex.practicum.order.service.OrderService;
@@ -204,6 +206,60 @@ class OrderServiceTest {
         ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
         verify(orderRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void shouldSavePendingOrderWithPlaceholderWhenCatalogIsUnavailable() {
+        when(productClient.getById(1L))
+                .thenThrow(new ProductServiceUnavailableException(1L, new RuntimeException("timeout")));
+        stubReserveOk();
+        stubSave();
+
+        OrderDto dto = service.create(request(new OrderItemRequest(1L, 2)));
+
+        assertThat(dto.status()).isEqualTo(OrderStatus.PENDING_CONFIRMATION.name());
+        assertThat(dto.statusDetails()).contains("ручной проверки");
+        assertThat(dto.totalPrice()).isEqualByComparingTo("0");
+        assertThat(dto.items()).singleElement().satisfies(item -> {
+            assertThat(item.productId()).isEqualTo(1L);
+            assertThat(item.productName()).isEqualTo("Товар #1 (ожидает проверки)");
+        });
+        verify(inventoryClient).reserve(new InventoryReserveRequest(1L, 2));
+    }
+
+    @Test
+    void shouldSavePendingOrderWhenInventoryIsUnavailable() {
+        stubProduct(1L, "Lamp", "100.00", true);
+        when(inventoryClient.reserve(any()))
+                .thenThrow(new InventoryServiceUnavailableException(1L, new RuntimeException("timeout")));
+        stubSave();
+
+        OrderDto dto = service.create(request(new OrderItemRequest(1L, 1)));
+
+        assertThat(dto.status()).isEqualTo(OrderStatus.PENDING_CONFIRMATION.name());
+        assertThat(dto.totalPrice()).isEqualByComparingTo("100.00");
+        verify(inventoryClient, never()).release(any());
+    }
+
+    @Test
+    void shouldRejectOrderAndReleaseReserveWhenRefusalFollowsDegradation() {
+        stubProduct(1L, "Lamp", "100.00", true);
+        stubProduct(2L, "Plug", "50.00", true);
+        stubProduct(3L, "Hub", "70.00", true);
+        when(inventoryClient.reserve(new InventoryReserveRequest(1L, 1)))
+                .thenReturn(new InventoryReserveResponse(true, 5, "ok"));
+        when(inventoryClient.reserve(new InventoryReserveRequest(2L, 1)))
+                .thenThrow(new InventoryServiceUnavailableException(2L, new RuntimeException("timeout")));
+        when(inventoryClient.reserve(new InventoryReserveRequest(3L, 1)))
+                .thenThrow(feign(FeignException.Conflict.class));
+
+        assertThatThrownBy(() -> service.create(request(
+                new OrderItemRequest(1L, 1), new OrderItemRequest(2L, 1), new OrderItemRequest(3L, 1))))
+                .isInstanceOf(OrderProcessingException.class);
+
+        verify(inventoryClient).release(new InventoryReserveRequest(1L, 1));
+        verify(inventoryClient, never()).release(new InventoryReserveRequest(2L, 1));
+        verify(orderRepository, never()).save(any());
     }
 
     private void stubProduct(Long id, String name, String price, boolean active) {

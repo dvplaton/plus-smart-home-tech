@@ -8,6 +8,8 @@ import ru.yandex.practicum.order.dto.OrderItemRequest;
 import ru.yandex.practicum.order.entity.Order;
 import ru.yandex.practicum.order.entity.OrderItem;
 
+import java.math.BigDecimal;
+
 @Component
 public class OrderMapper {
 
@@ -20,6 +22,18 @@ public class OrderMapper {
         item.setProductName(product.name());
         item.setQuantity(request.quantity());
         item.setPrice(product.price());
+        return item;
+    }
+
+    /**
+     * Позиция без данных каталога: сохраняем productId, чтобы восстановить название и цену при проверке.
+     */
+    public OrderItem toPendingEntity(OrderItemRequest request) {
+        OrderItem item = new OrderItem();
+        item.setProductId(request.productId());
+        item.setProductName("Товар #" + request.productId() + " (ожидает проверки)");
+        item.setQuantity(request.quantity());
+        item.setPrice(BigDecimal.ZERO);
         return item;
     }
 
