@@ -116,6 +116,50 @@ class InventoryServiceAcceptanceTest {
                 .containsKeys("message", "validationErrors");
     }
 
+    @Test
+    void shouldReleaseReservedQuantity() throws Exception {
+        long productId = 100_003L;
+        postJson("/api/inventory", new UpdateInventoryRequest(productId, 10));
+        postJson("/api/inventory/reserve", new ReserveRequest(productId, 4));
+
+        MvcResult response = postJson("/api/inventory/release", new ReserveRequest(productId, 3));
+
+        assertThat(status(response))
+                .as("POST /api/inventory/release должен снимать резерв")
+                .isEqualTo(200);
+        Map<String, Object> body = readMap(response);
+        assertThat(body.get("success")).isEqualTo(true);
+        assertThat(asInt(body.get("availableQuantity")))
+                .as("После снятия 3 из 4 зарезервированных доступно 9")
+                .isEqualTo(9);
+
+        Map<String, Object> inventory = readMap(mvc.perform(get("/api/inventory/{productId}", productId)).andReturn());
+        assertThat(asInt(inventory.get("reservedQuantity"))).isEqualTo(1);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenReleasingMoreThanReserved() throws Exception {
+        long productId = 100_004L;
+        postJson("/api/inventory", new UpdateInventoryRequest(productId, 10));
+        postJson("/api/inventory/reserve", new ReserveRequest(productId, 2));
+
+        MvcResult response = postJson("/api/inventory/release", new ReserveRequest(productId, 3));
+
+        assertThat(status(response))
+                .as("Снятие больше зарезервированного должно возвращать HTTP 400")
+                .isEqualTo(400);
+        assertThat(readMap(response)).containsKey("message");
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenReleasingUnknownProduct() throws Exception {
+        MvcResult response = postJson("/api/inventory/release", new ReserveRequest(999_999L, 1));
+
+        assertThat(status(response))
+                .as("Снятие резерва по несуществующей записи должно возвращать HTTP 404")
+                .isEqualTo(404);
+    }
+
     private MvcResult postJson(String url, Object body) throws Exception {
         return mvc.perform(post(url)
                 .contentType(MediaType.APPLICATION_JSON)

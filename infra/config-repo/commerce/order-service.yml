@@ -13,3 +13,41 @@ spring:
   sql:
     init:
       mode: always
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          # Общие значения для всех Feign-клиентов order-service
+          default:
+            connectTimeout: 2000
+            readTimeout: 5000
+            loggerLevel: none
+          # Складской вызов настроен точнее; логирование BASIC: метод, URL, статус, время
+          inventory-service:
+            connectTimeout: 1000
+            readTimeout: 3000
+            loggerLevel: basic
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 5
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        # 4xx - осмысленный бизнес-ответ соседа, а не сбой: цепь из-за него не открывается
+        ignore-exceptions:
+          - feign.FeignException$FeignClientException
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 3s
+
+logging:
+  level:
+    # Feign пишет логи на уровне DEBUG в логгер Java-интерфейса клиента
+    ru.yandex.practicum.order.client.InventoryClient: DEBUG

@@ -19,3 +19,5 @@ CREATE TABLE IF NOT EXISTS order_items (
 
 CREATE INDEX IF NOT EXISTS idx_orders_customer_email ON orders (customer_email);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items (order_id);
+
+ALTER TABLE IF EXISTS orders DROP CONSTRAINT IF EXISTS orders_status_check;
